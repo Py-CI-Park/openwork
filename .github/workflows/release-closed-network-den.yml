@@ -1,0 +1,110 @@
+name: Release Closed-Network Den Package
+
+# Builds the Den self-host stack (den-api, den-web, inference, den-db migration
+# tooling) via offline_package.bat on a Windows runner and publishes the
+# resulting offline ZIP as a GitHub Release asset, so closed-network operators
+# can download a single, ready-to-go bundle instead of building it themselves.
+# Bundles a Node.js LTS installer and the MySQL 8.4 LTS Windows ZIP archive
+# into the package so the closed-network PC needs nothing beyond the ZIP.
+#
+# See docs/runbook/closed-network-den-install-manual.md for the install steps
+# operators follow after downloading the published asset.
+
+on:
+  workflow_dispatch:
+    inputs:
+      release_tag:
+        description: "Release tag to create/attach the offline ZIP to (e.g. closed-network-den-v1.0.0)"
+        required: true
+        type: string
+      mysql_version:
+        description: "MySQL 8.4.x version to bundle (Windows ZIP archive)"
+        required: false
+        type: string
+        default: "8.4.10"
+      node_version:
+        description: "Node.js version to bundle (Windows x64 MSI)"
+        required: false
+        type: string
+        default: "24.18.0"
+  push:
+    tags:
+      - "closed-network-den-v*"
+
+permissions:
+  contents: write
+
+concurrency:
+  group: release-closed-network-den-${{ github.event.inputs.release_tag || github.ref_name }}
+  cancel-in-progress: false
+
+jobs:
+  build:
+    name: Build + publish offline package
+    runs-on: windows-2022
+    timeout-minutes: 60
+    env:
+      RELEASE_TAG: ${{ github.event.inputs.release_tag || github.ref_name }}
+      MYSQL_VERSION: ${{ github.event.inputs.mysql_version || '8.4.10' }}
+      NODE_BUNDLE_VERSION: ${{ github.event.inputs.node_version || '24.18.0' }}
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v6
+
+      - name: Setup Node
+        uses: actions/setup-node@v4
+        with:
+          node-version-file: ".nvmrc"
+
+      - name: Enable pnpm via corepack
+        shell: bash
+        run: |
+          corepack enable
+          corepack prepare pnpm@11.4.0 --activate
+
+      - name: Download bundled installers (Node.js LTS + MySQL 8.4 noinstall ZIP)
+        shell: pwsh
+        run: |
+          New-Item -ItemType Directory -Force -Path packaging\closed-network\offline_installers | Out-Null
+          $ProgressPreference = 'SilentlyContinue'
+          Invoke-WebRequest -Uri "https://nodejs.org/dist/v$env:NODE_BUNDLE_VERSION/node-v$env:NODE_BUNDLE_VERSION-x64.msi" -OutFile "packaging\closed-network\offline_installers\node-v$env:NODE_BUNDLE_VERSION-x64.msi"
+          Invoke-WebRequest -Uri "https://cdn.mysql.com//Downloads/MySQL-8.4/mysql-$env:MYSQL_VERSION-winx64.zip" -OutFile "packaging\closed-network\offline_installers\mysql-$env:MYSQL_VERSION-winx64.zip"
+
+      - name: Build offline package
+        shell: cmd
+        run: offline_package.bat
+
+      - name: Locate built ZIP
+        id: locate
+        shell: bash
+        run: |
+          set -euo pipefail
+          zip_path=$(ls dist/openwork-den-offline-*.zip | head -n 1)
+          if [ -z "$zip_path" ]; then
+            echo "No offline package ZIP found under dist/" >&2
+            exit 1
+          fi
+          echo "zip_path=$zip_path" >> "$GITHUB_OUTPUT"
+
+      - name: Create release if missing
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          if ! gh release view "$RELEASE_TAG" --repo "$GITHUB_REPOSITORY" >/dev/null 2>&1; then
+            gh release create "$RELEASE_TAG" \
+              --repo "$GITHUB_REPOSITORY" \
+              --title "$RELEASE_TAG" \
+              --notes "Closed-network offline package for the Den self-host stack (den-api, den-web, inference, portable MySQL). Bundles Node.js v${NODE_BUNDLE_VERSION} and MySQL ${MYSQL_VERSION} installers. See docs/runbook/closed-network-den-install-manual.md for install steps."
+          fi
+
+      - name: Upload release asset
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          gh release upload "$RELEASE_TAG" "${{ steps.locate.outputs.zip_path }}" \
+            --repo "$GITHUB_REPOSITORY" --clobber
