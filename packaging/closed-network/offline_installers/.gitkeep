@@ -1,0 +1,10 @@
+Place these here before running offline_package.bat (both optional but recommended):
+
+- Node.js LTS Windows installer (e.g. node-v22.x.x-x64.msi) — https://nodejs.org/en/download
+- MySQL 8.4 "Windows (x86, 64-bit), ZIP Archive" noinstall package
+  (e.g. mysql-8.4.x-winx64.zip) — https://dev.mysql.com/downloads/mysql/
+
+offline_package.bat copies whatever it finds here into the packaged ZIP's
+offline_assets\installers\ folder so the closed-network PC does not need internet access to
+obtain them. If a file is missing, the packaging script still succeeds but the runbook step that
+needs it (Node.js / MySQL) must be satisfied some other way on the closed-network PC.

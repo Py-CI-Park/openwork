@@ -45,6 +45,15 @@ apps/server/cli
 # Docker dev workspace (ephemeral mount point)
 packaging/docker/workspace/
 
+# Closed-network (Den offline) packaging + runtime artifacts
+/mysql/
+/mysql_extract/
+/data/mysql/
+**/.credentials
+packaging/closed-network/offline_installers/*.zip
+packaging/closed-network/offline_installers/*.msi
+!packaging/closed-network/offline_installers/.gitkeep
+
 # OS
 .DS_Store
 
