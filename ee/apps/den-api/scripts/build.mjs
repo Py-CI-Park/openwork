@@ -45,7 +45,15 @@ function run(command, args) {
     cwd: serviceDir,
     env: process.env,
     stdio: "inherit",
+    // Windows cannot exec a .cmd file directly without a shell (ENOENT);
+    // shell: true is a no-op on POSIX where pnpm has no .cmd suffix.
+    shell: true,
   })
+
+  if (result.error) {
+    console.error(`Failed to spawn ${command} ${args.join(" ")}: ${result.error.message}`)
+    process.exit(1)
+  }
 
   if (result.status !== 0) {
     process.exit(result.status ?? 1)
