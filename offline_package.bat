@@ -39,7 +39,7 @@ if "%DRY_RUN%"=="1" goto :dry_run_emit
 goto :real_run
 
 :dry_run_emit
-echo [DRY-RUN] pnpm install --frozen-lockfile
+echo [DRY-RUN] pnpm install --frozen-lockfile --filter "@openwork-ee/den-api..." --filter "@openwork-ee/den-web..." --filter "@openwork-ee/inference..." --filter "@openwork-ee/den-db..."
 echo [DRY-RUN] build chain: @openwork/types -^> @openwork/ui -^> @openwork/email -^> @openwork/install-config -^> @openwork-ee/utils -^> @openwork-ee/den-db
 echo [DRY-RUN] build apps: @openwork-ee/den-api, @openwork-ee/den-web, @openwork-ee/inference
 echo [DRY-RUN] create %PKG_STAGE%
@@ -68,8 +68,8 @@ if not exist "%DIST_DIR%" mkdir "%DIST_DIR%"
 
 pushd "%ROOT%"
 
-echo [1/5][INSTALL] pnpm install --frozen-lockfile
-call pnpm install --frozen-lockfile || (popd & exit /b 1)
+echo [1/5][INSTALL] pnpm install --frozen-lockfile ^(scoped to the Den stack — skips Electron/Tauri/orchestrator^)
+call pnpm install --frozen-lockfile --filter "@openwork-ee/den-api..." --filter "@openwork-ee/den-web..." --filter "@openwork-ee/inference..." --filter "@openwork-ee/den-db..." || (popd & exit /b 1)
 
 echo [2/5][BUILD] workspace dependency chain
 call pnpm --filter @openwork/types build || (popd & exit /b 1)
