@@ -98,14 +98,26 @@ if errorlevel 8 exit /b 1
 
 if not exist "%PKG_STAGE%\docs" mkdir "%PKG_STAGE%\docs"
 copy /y "%ROOT%\docs\runbook\closed-network-den-install-manual.md" "%PKG_STAGE%\docs\" >nul
+if errorlevel 1 (echo [ERROR] failed to copy closed-network-den-install-manual.md & exit /b 1)
 
 copy /y "%ROOT%\setup_offline.bat" "%PKG_STAGE%\" >nul
+if errorlevel 1 (echo [ERROR] failed to copy setup_offline.bat & exit /b 1)
 copy /y "%ROOT%\start_offline.bat" "%PKG_STAGE%\" >nul
+if errorlevel 1 (echo [ERROR] failed to copy start_offline.bat & exit /b 1)
 copy /y "%ROOT%\stop_offline.bat" "%PKG_STAGE%\" >nul
+if errorlevel 1 (echo [ERROR] failed to copy stop_offline.bat & exit /b 1)
 
 if exist "%INSTALLER_SRC%" (
   robocopy "%INSTALLER_SRC%" "%PKG_STAGE%\offline_assets\installers" /E /R:1 /W:1 /NFL /NDL /NJH /NJS /XF .gitkeep >nul
+  if errorlevel 8 exit /b 1
 )
+
+REM Fail loud rather than silently shipping a ZIP missing an expected file.
+if not exist "%PKG_STAGE%\docs\closed-network-den-install-manual.md" (echo [ERROR] docs\closed-network-den-install-manual.md missing from stage & exit /b 1)
+if not exist "%PKG_STAGE%\setup_offline.bat" (echo [ERROR] setup_offline.bat missing from stage & exit /b 1)
+if not exist "%PKG_STAGE%\start_offline.bat" (echo [ERROR] start_offline.bat missing from stage & exit /b 1)
+if not exist "%PKG_STAGE%\stop_offline.bat" (echo [ERROR] stop_offline.bat missing from stage & exit /b 1)
+if not exist "%PKG_STAGE%\scripts\mysql_portable.ps1" (echo [ERROR] scripts\mysql_portable.ps1 missing from stage & exit /b 1)
 
 >"%PKG_STAGE%\offline_assets\README-OFFLINE.txt" echo OpenWork Den offline package - quick start
 >>"%PKG_STAGE%\offline_assets\README-OFFLINE.txt" echo 1. (optional) Place Node.js LTS installer + MySQL 8.4 noinstall ZIP in offline_assets\installers if not already bundled.
